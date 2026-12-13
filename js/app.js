@@ -37,12 +37,17 @@ function defaultEggs() {
 }
 
 let S = load();
+localStorage.setItem(STORE, JSON.stringify(S));
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE));
-    if (s && s.eggs) return Object.assign({ start: DEFAULT_START, name: 'Noelia', autoTurn: false, tasks: {}, logs: [], notes: {}, hideInstall: false }, s);
+    if (s && s.eggs) {
+      // La incubadora de Noelia gira sola los huevos: se activa una vez en los datos ya guardados.
+      if (!s.autoTurnSet) { s.autoTurn = true; s.autoTurnSet = true; }
+      return Object.assign({ start: DEFAULT_START, name: 'Noelia', autoTurn: true, tasks: {}, logs: [], notes: {}, hideInstall: false }, s);
+    }
   } catch (e) { /* datos dañados: empezar de cero */ }
-  return { start: DEFAULT_START, name: 'Noelia', autoTurn: false, eggs: defaultEggs(), tasks: {}, logs: [], notes: {}, hideInstall: false };
+  return { start: DEFAULT_START, name: 'Noelia', autoTurn: true, autoTurnSet: true, eggs: defaultEggs(), tasks: {}, logs: [], notes: {}, hideInstall: false };
 }
 function save() { localStorage.setItem(STORE, JSON.stringify(S)); }
 
@@ -278,7 +283,7 @@ function renderHoy() {
       <button class="icon-btn" id="hide-install" aria-label="Ocultar" style="width:30px;height:30px;box-shadow:none;background:var(--bg-2)">${icon('x')}</button>
     </div>` : '';
 
-  const tip = TIPS[clamp(d, 0, TIPS.length - 1)];
+  const tip = (S.autoTurn && AUTO_TIPS[d]) || TIPS[clamp(d, 0, TIPS.length - 1)];
   const counts = countStates();
 
   el.innerHTML = `<div class="stagger">
@@ -618,17 +623,17 @@ function renderCal() {
     </div>
     <div class="card" style="--i:3">
       <div class="card-kicker" style="margin-bottom:4px">Avisos en el iPhone</div>
-      <p class="small muted" style="margin-bottom:14px">Añade los hitos al Calendario del iPhone con un aviso la tarde anterior. Si giras los huevos a mano, también puedes añadir recordatorios de volteo a las 8:00, 15:00 y 22:00 hasta el día 17.</p>
-      <div class="btn-row">
+      <p class="small muted" style="margin-bottom:14px">Añade los hitos al Calendario del iPhone con un aviso la tarde anterior${S.autoTurn ? ', incluido el día 18, cuando hay que retirar el volteo automático.' : '. Si giras los huevos a mano, también puedes añadir recordatorios de volteo a las 8:00, 15:00 y 22:00 hasta el día 17.'}</p>
+      ${S.autoTurn ? `<button class="btn soft" id="ics-ms">${icon('cal')}Añadir hitos al Calendario</button>` : `<div class="btn-row">
         <button class="btn soft" id="ics-ms">${icon('cal')}Hitos</button>
-        <button class="btn soft" id="ics-all" ${S.autoTurn ? 'disabled style="opacity:.4"' : ''}>${icon('rotate')}+ Volteos</button>
-      </div>
+        <button class="btn soft" id="ics-all">${icon('rotate')}+ Volteos</button>
+      </div>`}
     </div>
   </div>`;
 
   el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => openDay(b.dataset.key)));
   el.querySelector('#ics-ms').addEventListener('click', () => downloadICS(false));
-  el.querySelector('#ics-all').addEventListener('click', () => downloadICS(true));
+  el.querySelector('#ics-all')?.addEventListener('click', () => downloadICS(true));
 }
 
 function downloadICS(withTurns) {
@@ -861,7 +866,7 @@ function openSettings() {
     <label class="field"><span>Día de la puesta en la incubadora</span><input class="input" type="date" id="set-start" value="${S.start}"></label>
     <div class="field"><span>Incubadora</span>
       <div class="card" style="padding:2px 14px">
-        <div class="toggle"><div><b style="font-weight:600">Volteo automático</b><br><span class="small muted">Si la incubadora gira sola los huevos</span></div><button class="switch ${S.autoTurn ? 'on' : ''}" id="set-auto" aria-label="Volteo automático"></button></div>
+        <div class="toggle"><div><b style="font-weight:600">Volteo automático</b><br><span class="small muted">La incubadora gira sola los huevos hasta el día 17</span></div><button class="switch ${S.autoTurn ? 'on' : ''}" id="set-auto" aria-label="Volteo automático"></button></div>
       </div>
     </div>
     <div class="field"><span>Copia de seguridad</span>

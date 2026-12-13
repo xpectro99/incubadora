@@ -58,7 +58,7 @@ function tasksForDay(day, autoTurn) {
   if (day < 0) return t;
   if (day <= 17) {
     if (autoTurn) {
-      t.push({ id: 'turnAuto', label: 'Comprobar que el volteo automático funciona', hint: 'Mira que los huevos hayan cambiado de posición' });
+      t.push({ id: 'turnAuto', label: 'Comprobar que el volteo automático funciona', hint: 'Mira que la bandeja haya cambiado de posición' });
     } else {
       t.push({ id: 'turn1', label: 'Girar los huevos · mañana', hint: 'Hacia las 8:00' });
       t.push({ id: 'turn2', label: 'Girar los huevos · tarde', hint: 'Hacia las 15:00' });
@@ -69,10 +69,10 @@ function tasksForDay(day, autoTurn) {
   t.push({ id: 'hum', label: 'Revisar la humedad', hint: day >= 18 ? 'Ideal 65 – 75 %' : 'Ideal 45 – 55 %' });
   t.push({ id: 'water', label: 'Rellenar el agua si hace falta', hint: day >= 18 ? 'Por los orificios, sin abrir la tapa' : 'Agua templada, nunca fría' });
   if (day === 7 || day === 14) t.push({ id: 'candle', label: 'Hacer la ovoscopia', hint: 'En una habitación a oscuras, rápido (menos de 10 min fuera)' });
-  if (day === 17) t.push({ id: 'prep', label: 'Preparar el bloqueo de mañana', hint: 'Agua extra, retirar volteador si lo hay' });
+  if (day === 17) t.push({ id: 'prep', label: 'Preparar el bloqueo de mañana', hint: autoTurn ? 'Agua extra y saber cómo apagar o retirar el volteo' : 'Agua extra, retirar volteador si lo hay' });
   if (day === 18) {
     t.push({ id: 'candle', label: 'Última ovoscopia (opcional)', hint: 'Antes de cerrar' });
-    t.push({ id: 'stopTurn', label: 'Retirar el volteo / dejar de girar', hint: 'Huevos tumbados, el extremo ancho algo más alto' });
+    t.push({ id: 'stopTurn', label: autoTurn ? 'Apagar o retirar el volteo automático' : 'Dejar de girar los huevos', hint: 'Huevos tumbados, el extremo ancho algo más alto' });
     t.push({ id: 'humUp', label: 'Subir la humedad a 65 – 75 %', hint: 'Añadir agua o esponjas húmedas' });
   }
   if (day >= 19 && day <= 23) t.push({ id: 'noOpen', label: 'No abrir la incubadora', hint: 'Abrirla hace caer la humedad y pega la membrana' });
@@ -108,6 +108,13 @@ const TIPS = [
   'Retira las cáscaras con cuidado cuando hayan nacido todos, sin bajar demasiado la humedad.'
 ];
 
+/* Consejos que cambian cuando la incubadora gira sola los huevos. */
+const AUTO_TIPS = {
+  0: 'Tu incubadora gira sola los huevos: no hace falta tocarlos. Basta con comprobar una vez al día que la bandeja se mueve.',
+  4: 'Mira de vez en cuando que ningún huevo se haya quedado atascado o volcado en el volteador automático.',
+  17: 'Mañana es el bloqueo: hay que apagar o retirar el volteo automático y subir la humedad. Ten agua templada a mano.'
+};
+
 /* Estados posibles de cada huevo. */
 const EGG_STATES = {
   unknown:  { label: 'Sin revisar',  short: 'En curso',   color: 'var(--ink-3)' },
@@ -141,9 +148,16 @@ const GUIDE = [
       </ul>`
   },
   {
-    id: 'turn', title: 'El volteo', sub: 'Hasta el día 17',
+    id: 'turn', title: 'El volteo', sub: 'Automático hasta el día 17',
     html: `
       <p>Girar los huevos evita que el embrión se pegue a la membrana de la cáscara y ayuda a que use bien los nutrientes.</p>
+      <p><b>Vuestra incubadora lo hace sola</b>, así que no hace falta tocarlos. Solo hay que:</p>
+      <ul>
+        <li>Comprobar una vez al día que la bandeja cambia de posición.</li>
+        <li>Mirar que ningún huevo se haya atascado o volcado.</li>
+        <li>El <b>día 18</b> (31 de diciembre), <b>apagar o retirar el volteo</b> y dejar los huevos tumbados.</li>
+      </ul>
+      <h4>Si algún día hubiera que girarlos a mano</h4>
       <ul>
         <li>Al menos <b>3 veces al día</b>, mejor un número impar (3 o 5).</li>
         <li>Gíralos con suavidad media vuelta, alternando el sentido.</li>
