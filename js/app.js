@@ -58,6 +58,41 @@ const todayIdx = () => dayIndex(today());
 const phaseOf = d => d < 0 ? null : d <= 17 ? PHASES[0] : d <= 20 ? PHASES[1] : PHASES[2];
 const phaseColor = d => (phaseOf(d) || PHASES[0]).color;
 
+
+/* ============ Paleta que evoluciona: rosa pastel → oro rosa → dorado (día de eclosión) ============ */
+const PALETTES = [
+  { bg: '#FBE8EE', bg2: '#F4D6E0', card: '#FFF7FA', card2: '#FCEDF2', accent: '#A2446A', gold: '#94632A', ink: '#3A1F29' },
+  { bg: '#F8E3DA', bg2: '#EFD0C3', card: '#FFF8F4', card2: '#FBEBE4', accent: '#93513D', gold: '#8C6326', ink: '#3A231B' },
+  { bg: '#F7EBCF', bg2: '#EEDCAF', card: '#FFFAEC', card2: '#FBF1D8', accent: '#7C5C12', gold: '#7C5C12', ink: '#33270C' }
+];
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = c => '#' + c.map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+const mixHex = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v, i) => v + (B[i] - v) * t)); };
+
+function applyTheme() {
+  const t = clamp(todayIdx() / 21, 0, 1);
+  const [P, Q, k] = t <= .5 ? [PALETTES[0], PALETTES[1], t / .5] : [PALETTES[1], PALETTES[2], (t - .5) / .5];
+  const c = {};
+  Object.keys(P).forEach(key => c[key] = mixHex(P[key], Q[key], k));
+  const r = document.documentElement.style;
+  const set = (n, v) => r.setProperty(n, v);
+  set('--bg', c.bg); set('--bg-2', c.bg2); set('--card', c.card); set('--card-2', c.card2);
+  set('--ink', c.ink);
+  set('--ink-2', mixHex(c.ink, c.bg, .15));
+  set('--ink-3', mixHex(c.ink, c.bg, .26));
+  set('--ink-4', mixHex(c.ink, c.bg, .62));
+  set('--clay', c.accent); set('--clay-soft', mixHex(c.accent, c.card, .88));
+  set('--gold', c.gold); set('--gold-soft', mixHex(c.gold, c.card, .86));
+  // Colores fijos de las fases: rosa, oro rosa y dorado
+  set('--sage', '#A2446A'); set('--sage-soft', '#F6DCE5');
+  set('--slate', '#93513D'); set('--slate-soft', '#F2DCD3');
+  set('--hatch', '#7C5C12');
+  set('--rose', '#A8383F'); set('--rose-soft', '#F6D9DA');
+  set('--line', `${mixHex(c.ink, c.bg, .5)}26`); set('--line-2', `${mixHex(c.ink, c.bg, .5)}14`);
+  r.colorScheme = 'light';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.removeAttribute('media'); m.content = c.bg; });
+}
+
 /* ============ Iconos ============ */
 const ICONS = {
   egg: '<path d="M12 3c-3.9 0-7 5-7 9.6C5 16.7 8.1 21 12 21s7-4.3 7-8.4C19 8 15.9 3 12 3z"/>',
@@ -606,13 +641,13 @@ function renderCal() {
     <div class="card" style="--i:0">
       <div class="card-head"><div class="card-title">Las tres fases</div><span class="muted small">${dm(start())} – ${dm(dateOfDay(21))}</span></div>
       <div class="timeline" style="margin-top:28px">
-        <div class="timeline-track"><span style="flex:18;background:var(--sage)"></span><span style="flex:3;background:var(--slate)"></span><span style="flex:1;background:var(--clay)"></span></div>
+        <div class="timeline-track"><span style="flex:18;background:var(--sage)"></span><span style="flex:3;background:var(--slate)"></span><span style="flex:1;background:var(--hatch)"></span></div>
         ${needle}
       </div>
       <div class="legend">
         <span><i style="--c:var(--sage)"></i>Desarrollo · días 0–17</span>
         <span><i style="--c:var(--slate)"></i>Bloqueo · 18–20</span>
-        <span><i style="--c:var(--clay)"></i>Eclosión · 21</span>
+        <span><i style="--c:var(--hatch)"></i>Eclosión · 21</span>
         <span>${icon('candle')}Hitos</span>
       </div>
     </div>
@@ -697,7 +732,7 @@ function renderHuevos() {
         <div class="stat"><b data-count="${S.eggs.length}">0</b><span>Total</span></div>
         <div class="stat" style="--c:var(--sage)"><b data-count="${going}">0</b><span>En marcha</span></div>
         <div class="stat" style="--c:var(--ink-3)"><b data-count="${out}">0</b><span>Retirados</span></div>
-        <div class="stat" style="--c:var(--clay)"><b data-count="${c.hatched}">0</b><span>Nacidos</span></div>
+        <div class="stat" style="--c:var(--hatch)"><b data-count="${c.hatched}">0</b><span>Nacidos</span></div>
       </div>
     </div>
     <div class="seg" style="--i:1" id="seg">
@@ -880,7 +915,7 @@ function openSettings() {
       <p class="small muted">En Safari, pulsa <b>Compartir</b> ${icon('share').replace('<svg', '<svg style="display:inline;width:16px;height:16px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8"')} y luego <b>Añadir a pantalla de inicio</b>. Se abrirá a pantalla completa, como cualquier otra app, y funciona sin conexión.</p>
     </div>
     <div style="margin-top:24px"><button class="btn danger" id="set-reset">Borrar todos los datos</button></div>
-  `, () => { headerLabel(); go(current, { keepScroll: true }); });
+  `, () => { applyTheme(); headerLabel(); go(current, { keepScroll: true }); });
 
   const body = document.getElementById('sheet-body');
   body.querySelector('#set-name').addEventListener('input', ev => { S.name = ev.target.value.trim() || 'Noelia'; save(); headerLabel(); });
@@ -1012,6 +1047,7 @@ function feathers(n) {
 }
 
 /* ============ Arranque ============ */
+applyTheme();
 headerLabel();
 go('hoy');
 

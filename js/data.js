@@ -33,7 +33,7 @@ const EMBRYO = [
 const PHASES = [
   { id: 'dev',   name: 'Desarrollo', from: 0,  to: 17, color: 'var(--sage)',  temp: '37,5 – 37,7 °C', hum: '45 – 55 %', turn: 'Sí, 3 o 5 veces al día' },
   { id: 'lock',  name: 'Bloqueo',    from: 18, to: 20, color: 'var(--slate)', temp: '37,2 – 37,5 °C', hum: '65 – 75 %', turn: 'No, nunca' },
-  { id: 'hatch', name: 'Eclosión',   from: 21, to: 23, color: 'var(--clay)',  temp: '37,2 – 37,5 °C', hum: '65 – 75 %', turn: 'No' }
+  { id: 'hatch', name: 'Eclosión',   from: 21, to: 23, color: 'var(--hatch)', temp: '37,2 – 37,5 °C', hum: '65 – 75 %', turn: 'No' }
 ];
 
 /* Rangos ideales (incubadora de aire forzado, con ventilador). */
@@ -123,7 +123,7 @@ const EGG_STATES = {
   clear:    { label: 'Claro (sin fecundar)', short: 'Claro', color: 'var(--ink-4)' },
   stopped:  { label: 'Detenido',      short: 'Detenido',  color: 'var(--rose)' },
   pipped:   { label: 'Picado',        short: 'Picado',    color: 'var(--slate)' },
-  hatched:  { label: '¡Nacido!',      short: 'Nacido',    color: 'var(--clay)' }
+  hatched:  { label: '¡Nacido!',      short: 'Nacido',    color: 'var(--hatch)' }
 };
 
 /* Guía de consulta. */
