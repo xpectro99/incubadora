@@ -29,12 +29,33 @@ const today = () => noon(NOW);
 const STORE = 'incubadora.v1';
 const DEFAULT_START = '2026-12-13';
 
-function defaultEggs() {
-  const eggs = [];
-  for (let i = 1; i <= 7; i++) eggs.push({ id: 'e' + i, n: i, breed: 'sedosa', name: 'Sedosa ' + i, state: 'unknown', candles: {}, notes: '' });
-  for (let i = 1; i <= 3; i++) eggs.push({ id: 'e' + (7 + i), n: 7 + i, breed: 'ponedora', name: 'Ponedora ' + i, state: 'unknown', candles: {}, notes: '' });
-  return eggs;
+function newEgg(n) {
+  return { id: 'e' + n, n, breed: breedOfNumber(n), name: '', state: 'unknown', candles: {}, notes: '', log: [], discarded: null };
 }
+function defaultEggs() {
+  return Array.from({ length: 10 }, (_, i) => newEgg(i + 1));
+}
+
+/* Pasa los datos antiguos a la numeración real de la incubadora y al seguimiento individual. */
+function migrateEggs(s) {
+  if (s.eggsV2) return;
+  s.eggs.forEach(e => {
+    if (e.n >= 1 && e.n <= 10) e.breed = breedOfNumber(e.n);
+    if (/^(Sedosa|Ponedora|Huevo) \d+$/.test(e.name || '')) e.name = '';
+    e.log = e.log || [];
+    e.candles = e.candles || {};
+    if (e.state === 'clear' || e.state === 'stopped') {
+      e.discarded = { reason: e.state, ts: Date.now(), note: '' };
+      e.state = 'unknown';
+    }
+    if (!('discarded' in e)) e.discarded = null;
+  });
+  s.eggsV2 = true;
+}
+const eggName = e => e.name || `Huevo ${e.n}`;
+const breedLabel = e => e.breed === 'sedosa' ? 'Sedosa de Japón' : 'Ponedora';
+const eggStatus = e => e.discarded ? 'discarded' : e.state;
+const sortedEggs = () => S.eggs.slice().sort((a, b) => a.n - b.n);
 
 let S = load();
 localStorage.setItem(STORE, JSON.stringify(S));
@@ -44,10 +65,11 @@ function load() {
     if (s && s.eggs) {
       // La incubadora de Noelia gira sola los huevos: se activa una vez en los datos ya guardados.
       if (!s.autoTurnSet) { s.autoTurn = true; s.autoTurnSet = true; }
+      migrateEggs(s);
       return Object.assign({ start: DEFAULT_START, name: 'Noelia', autoTurn: true, tasks: {}, logs: [], notes: {}, hideInstall: false }, s);
     }
   } catch (e) { /* datos dañados: empezar de cero */ }
-  return { start: DEFAULT_START, name: 'Noelia', autoTurn: true, autoTurnSet: true, eggs: defaultEggs(), tasks: {}, logs: [], notes: {}, hideInstall: false };
+  return { start: DEFAULT_START, name: 'Noelia', autoTurn: true, autoTurnSet: true, eggsV2: true, eggs: defaultEggs(), tasks: {}, logs: [], notes: {}, hideInstall: false };
 }
 function save() { localStorage.setItem(STORE, JSON.stringify(S)); }
 
@@ -112,7 +134,13 @@ const ICONS = {
   share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  move: '<path d="M5 9c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0M5 15c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>',
+  sound: '<path d="M4 10v4h3.5L12 18V6L7.5 10z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  crack: '<path d="M12 3c-3.9 0-7 5-7 9.6C5 16.7 8.1 21 12 21s7-4.3 7-8.4C19 8 15.9 3 12 3z"/><path d="M12.5 7l-2 3.5 3 1.5-2.5 4"/>',
+  scale: '<path d="M5 20h14l-1.5-11h-11z"/><circle cx="12" cy="6" r="2.2"/><path d="M10 14.5l2-2"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'
 };
 const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${ICONS[n]}</svg>`;
 
@@ -198,7 +226,8 @@ function eggSVG(o) {
   }
 
   let inner = '';
-  const showLife = o.kind === 'hero' || (o.kind === 'big' && state !== 'clear' && state !== 'stopped');
+  const gone = state === 'discarded';
+  const showLife = o.kind === 'hero' || (o.kind === 'big' && !gone);
   if (showLife) {
     const d = o.day;
     const air = 20 + clamp(d, 0, 20) * 1.05;
@@ -209,13 +238,18 @@ function eggSVG(o) {
       <path transform="${tilt}" d="M-10 0H130V${air}Q60 ${air + 9} -10 ${air}Z" fill="#FFF6E6" opacity=".55"/>
     </g>`;
   }
-  if (o.kind !== 'hero' && state === 'stopped') inner += `<circle cx="60" cy="88" r="20" fill="none" stroke="#B0402B" stroke-width="3" opacity=".55"/>`;
-  if (o.kind !== 'hero' && state === 'clear') inner += `<circle cx="60" cy="92" r="16" fill="#E8B060" opacity=".35"/>`;
+  if (gone) {
+    const why = o.reason;
+    if (why === 'stopped') inner += `<circle cx="60" cy="88" r="20" fill="none" stroke="#B0402B" stroke-width="3" opacity=".6"/>`;
+    else if (why === 'clear') inner += `<circle cx="60" cy="92" r="16" fill="#E8B060" opacity=".35"/>`;
+    else if (why === 'exploded' || why === 'cracked') inner += `<path d="M46 30L58 52L48 66L64 84L54 104L66 124" fill="none" stroke="#4A3526" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/><path d="M58 52L74 48M64 84L80 90" fill="none" stroke="#4A3526" stroke-width="2" stroke-linecap="round" opacity=".6"/>`;
+    else if (why === 'smell') inner += `<path d="${EGG_PATH}" fill="#8E9A5B" opacity=".28"/>`;
+  }
   if (state === 'pipped') inner += `<path d="M78 46L84 52L80 56L88 60L83 64" fill="none" stroke="#4A3526" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const label = o.number != null && o.kind !== 'hero' ? `<text x="60" y="${o.kind === 'mini' ? 98 : 104}" text-anchor="middle" font-family="ui-serif, Georgia, serif" font-size="${o.kind === 'mini' ? 52 : 40}" font-weight="600" fill="#5A4030" opacity="${o.kind === 'mini' ? .0 : .55}">${o.number}</text>` : '';
+  const label = o.number != null && o.kind !== 'hero' ? `<text x="60" y="${o.kind === 'mini' ? 98 : 104}" text-anchor="middle" font-family="ui-serif, Georgia, serif" font-size="${o.kind === 'mini' ? 52 : 40}" font-weight="600" fill="#4A3020" opacity="${o.kind === 'mini' ? .0 : .72}">${o.number}</text>` : '';
   const ring = o.kind === 'mini' ? `<path d="${EGG_PATH}" fill="none" stroke="${EGG_STATES[state].color}" stroke-width="9"/>` : '';
 
-  return `<svg viewBox="0 0 120 150">${defs}
+  return `<svg viewBox="0 0 120 150" ${gone && o.kind !== 'big' ? 'style="filter:grayscale(.65)"' : ''}>${defs}
     <ellipse cx="60" cy="147" rx="40" ry="4" fill="#000" opacity=".08"/>
     <path d="${EGG_PATH}" fill="url(#sh${id})"/>
     ${inner}
@@ -359,9 +393,9 @@ function renderHoy() {
     </div>
 
     <div class="card" style="--i:6" id="eggs-summary">
-      <div class="card-head"><div class="card-title">Los ${S.eggs.length} huevos</div><button class="link-btn" data-go="huevos">Ver todos</button></div>
-      <div class="egg-row">${S.eggs.map((e, i) => `<div class="mini" style="--i:${i}">${eggSVG({ kind: 'mini', breed: e.breed, state: e.state })}</div>`).join('')}</div>
-      <div class="egg-legend">${Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `<span><i style="--c:${EGG_STATES[k].color}"></i>${v} ${EGG_STATES[k].short.toLowerCase()}</span>`).join('')}</div>
+      <div class="card-head"><div><div class="card-kicker">La puesta</div><div class="card-title" style="margin-top:2px">${S.eggs.filter(e => !e.discarded).length} de ${S.eggs.length} huevos en marcha</div></div><button class="link-btn" data-go="huevos">Ver todos</button></div>
+      <div class="egg-row">${sortedEggs().map((e, i) => `<button class="mini-wrap" data-id="${e.id}" aria-label="${esc(eggName(e))}"><div class="mini" style="--i:${i}">${eggSVG({ kind: 'mini', breed: e.breed, state: eggStatus(e), reason: e.discarded && e.discarded.reason })}</div><span class="mini-n">${e.n}</span></button>`).join('')}</div>
+      <div class="egg-legend">${Object.entries(counts).filter(([, v]) => v > 0).map(([k, v]) => `<span><i style="--c:${EGG_STATES[k].color}"></i>${v} ${k === 'unknown' ? 'en curso' : EGG_STATES[k].short.toLowerCase() + (v > 1 ? 's' : '')}</span>`).join('')}</div>
     </div>
   </div>`;
 
@@ -370,7 +404,7 @@ function renderHoy() {
   stage.addEventListener('click', () => { stage.classList.remove('knock'); void stage.offsetWidth; stage.classList.add('knock'); });
   el.querySelector('.next')?.addEventListener('click', e => openDay(keyOf(dateOfDay(+e.currentTarget.dataset.day))));
   el.querySelector('[data-go="huevos"]').addEventListener('click', () => go('huevos'));
-  el.querySelector('.egg-row').addEventListener('click', () => go('huevos'));
+  el.querySelectorAll('.mini-wrap').forEach(b => b.addEventListener('click', () => openEgg(b.dataset.id)));
   el.querySelector('#hide-install')?.addEventListener('click', e => {
     S.hideInstall = true; save();
     const card = e.currentTarget.closest('.card');
@@ -575,7 +609,7 @@ function drawChart() {
     svg += pts.map((p, i) => `<circle class="pt" style="--i:${i}" cx="${x(p.dd).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.2" fill="var(--card)" stroke="${col}" stroke-width="2"/>`).join('');
   }
   svg += '</svg>';
-  box.innerHTML = svg + (pts.length ? '' : '<p class="empty">Guarda tu primera lectura y aquí verás cómo evoluciona. La franja verde es el rango ideal.</p>');
+  box.innerHTML = svg + (pts.length ? '' : '<p class="empty">Guarda tu primera lectura y aquí verás cómo evoluciona. La franja de color es el rango ideal.</p>');
 }
 
 /* ============ CALENDARIO ============ */
@@ -716,39 +750,57 @@ let eggFilter = 'all';
 function countStates() {
   const c = {};
   Object.keys(EGG_STATES).forEach(k => c[k] = 0);
-  S.eggs.forEach(e => c[e.state]++);
+  S.eggs.forEach(e => c[eggStatus(e)]++);
   return c;
+}
+
+/* Añade una anotación al diario del huevo. */
+function addLog(e, type, text) {
+  e.log = e.log || [];
+  e.log.push({ ts: Date.now(), type, text: text || '' });
+}
+
+function eggCard(e, i) {
+  const st = eggStatus(e);
+  const chip = e.discarded ? (DISCARD_REASONS[e.discarded.reason] || DISCARD_REASONS.other).label : EGG_STATES[st].short;
+  const notes = (e.log || []).filter(l => !LOG_TYPES[l.type] || !LOG_TYPES[l.type].auto).length;
+  return `<button class="egg-card ${e.discarded ? 'dim' : ''}" data-id="${e.id}" data-breed="${e.breed}" style="--i:${i};--c:${EGG_STATES[st].color}">
+      ${notes ? `<span class="egg-notes" aria-label="${notes} anotaciones">${notes}</span>` : ''}
+      <div class="egg-svg"><div class="${e.discarded ? '' : 'egg-wobble'}" style="--i:${i}">${eggSVG({ kind: 'card', breed: e.breed, state: st, reason: e.discarded && e.discarded.reason, number: e.n })}</div></div>
+      <div class="en">${esc(eggName(e))}</div>
+      <div class="eb">${breedLabel(e)}</div>
+      <div class="es">${chip}</div>
+    </button>`;
 }
 
 function renderHuevos() {
   const el = document.getElementById('view-huevos');
   const c = countStates();
   const going = c.unknown + c.alive + c.doubtful + c.pipped;
-  const out = c.clear + c.stopped;
+  const eggs = sortedEggs();
+  const active = eggs.filter(e => !e.discarded);
+  const gone = eggs.filter(e => e.discarded);
   const d = todayIdx();
   el.innerHTML = `<div class="stagger">
     <div class="card" style="--i:0">
       <div class="stats">
         <div class="stat"><b data-count="${S.eggs.length}">0</b><span>Total</span></div>
         <div class="stat" style="--c:var(--sage)"><b data-count="${going}">0</b><span>En marcha</span></div>
-        <div class="stat" style="--c:var(--ink-3)"><b data-count="${out}">0</b><span>Retirados</span></div>
+        <div class="stat" style="--c:var(--rose)"><b data-count="${gone.length}">0</b><span>Descartados</span></div>
         <div class="stat" style="--c:var(--hatch)"><b data-count="${c.hatched}">0</b><span>Nacidos</span></div>
       </div>
+      <p class="small muted" style="margin-top:12px">Sedosas: n.º ${eggs.filter(e => e.breed === 'sedosa').map(e => e.n).join(', ')} · Ponedoras: n.º ${eggs.filter(e => e.breed === 'ponedora').map(e => e.n).join(', ')}</p>
     </div>
     <div class="seg" style="--i:1" id="seg">
       <span class="seg-pill"></span>
       <button data-f="all">Todos</button><button data-f="sedosa">Sedosas</button><button data-f="ponedora">Ponedoras</button>
     </div>
-    <div class="eggs" style="--i:2" id="egg-grid">
-      ${S.eggs.map((e, i) => `<button class="egg-card ${e.state === 'clear' || e.state === 'stopped' ? 'dim' : ''}" data-id="${e.id}" data-breed="${e.breed}" style="--i:${i};--c:${EGG_STATES[e.state].color}">
-          <div class="egg-svg"><div class="egg-wobble" style="--i:${i}">${eggSVG({ kind: 'card', breed: e.breed, state: e.state, number: e.n })}</div></div>
-          <div class="en">${esc(e.name)}</div>
-          <div class="eb">${e.breed === 'sedosa' ? 'Sedosa de Japón' : 'Ponedora'}</div>
-          <div class="es">${EGG_STATES[e.state].short}</div>
-        </button>`).join('')}
+    <div style="--i:2">
+      <div class="eggs" id="egg-grid">${active.map(eggCard).join('') || '<p class="empty">No queda ningún huevo en la puesta.</p>'}</div>
+      ${gone.length ? `<div class="section-label">Descartados de la puesta</div><div class="eggs">${gone.map((e, i) => eggCard(e, i + active.length)).join('')}</div>` : ''}
     </div>
     <div class="card" style="--i:3;margin-top:14px">
-      <p class="small muted">${d < 7 ? `Toca un huevo para ponerle nombre o apuntar notas. La primera ovoscopia será el <b>${fmtLong.format(dateOfDay(7))}</b>: entonces podrás marcar cuáles se desarrollan.` : 'Toca un huevo para anotar el resultado de la ovoscopia, su estado o cualquier observación.'}</p>
+      <p class="small muted">Toca un huevo para abrir su ficha: su estado, las ovoscopias y un diario donde apuntar lo que veas. Si uno no está incubado, se rompe o explota, desde ahí puedes descartarlo de la puesta.${d < 7 ? ` La primera ovoscopia será el <b>${fmtLong.format(dateOfDay(7))}</b>.` : ''}</p>
       <button class="link-btn" id="add-egg" style="margin-top:8px">+ Añadir huevo</button>
     </div>
   </div>`;
@@ -769,7 +821,7 @@ function renderHuevos() {
     pill.style.left = btn.offsetLeft + 'px'; pill.style.width = btn.offsetWidth + 'px';
     if (!anim) { void pill.offsetWidth; pill.style.transition = ''; }
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
-    el.querySelectorAll('.egg-card').forEach((card, i) => {
+    el.querySelectorAll('.egg-card').forEach(card => {
       const show = f === 'all' || card.dataset.breed === f;
       card.classList.toggle('hide', !show);
       if (show && anim) { card.style.animation = 'none'; void card.offsetWidth; card.style.animation = ''; }
@@ -781,7 +833,8 @@ function renderHuevos() {
   el.querySelectorAll('.egg-card').forEach(b => b.addEventListener('click', () => openEgg(b.dataset.id)));
   el.querySelector('#add-egg').addEventListener('click', () => {
     const n = Math.max(0, ...S.eggs.map(e => e.n)) + 1;
-    const egg = { id: 'e' + Date.now(), n, breed: 'sedosa', name: 'Huevo ' + n, state: 'unknown', candles: {}, notes: '' };
+    const egg = newEgg(n);
+    egg.id = 'e' + Date.now();
     S.eggs.push(egg); save(); renderHuevos(); openEgg(egg.id);
   });
 }
@@ -789,51 +842,168 @@ function renderHuevos() {
 function openEgg(id) {
   const e = S.eggs.find(x => x.id === id);
   if (!e) return;
+  e.log = e.log || [];
   const d = todayIdx();
-  const candOpts = [['alive', 'Vivo'], ['doubtful', 'Dudoso'], ['clear', 'Claro'], ['stopped', 'Detenido']];
-  const draw = () => `
+  const ui = { logType: 'obs', discardOpen: false, reason: null };
+
+  const logItem = l => {
+    const t = LOG_TYPES[l.type] || LOG_TYPES.obs;
+    const dt = new Date(l.ts);
+    const di = dayIndex(dt);
+    return `<div class="log-entry ${t.auto ? 'auto' : ''} t-${l.type}">
+      <span class="le-dot">${icon(t.icon)}</span>
+      <div class="le-body">
+        <div class="le-head"><b>${t.label}</b><span>${cap(fmtShort.format(dt).replace(/\./g, ''))} · ${fmtTime.format(dt)}${di >= 0 ? ` · día ${di}` : ''}</span></div>
+        ${l.text ? `<p>${esc(l.text)}</p>` : ''}
+      </div>
+      <button class="le-del" data-ts="${l.ts}" aria-label="Borrar anotación">×</button>
+    </div>`;
+  };
+
+  const suggest = () => {
+    const lastCd = [18, 14, 7].find(x => e.candles[x]);
+    const v = lastCd && e.candles[lastCd];
+    if (e.discarded || !(v === 'clear' || v === 'stopped')) return '';
+    return `<div class="suggest">
+      <p>La ovoscopia del día ${lastCd} indica <b>${v === 'clear' ? 'que no está incubado' : 'que el embrión se ha detenido'}</b>. ¿Lo descartas de la puesta?</p>
+      <button class="btn clay" data-quick-discard="${v}">${icon('x')}Descartar huevo ${e.n}</button>
+    </div>`;
+  };
+
+  const draw = () => {
+    const st = eggStatus(e);
+    const reason = e.discarded && (DISCARD_REASONS[e.discarded.reason] || DISCARD_REASONS.other);
+    const log = e.log.slice().sort((a, b) => b.ts - a.ts);
+    return `
     <div class="sheet-egg">
-      <div class="big" id="egg-big">${eggSVG({ kind: 'big', day: clamp(d, 0, 20), breed: e.breed, state: e.state })}</div>
+      <div class="big">${eggSVG({ kind: 'big', day: clamp(d, 0, 20), breed: e.breed, state: st, reason: e.discarded && e.discarded.reason })}</div>
       <div style="min-width:0">
-        <h2>${esc(e.name)}</h2>
-        <p class="sh-sub">Huevo n.º ${e.n} · ${e.breed === 'sedosa' ? 'Sedosa de Japón' : 'Ponedora'}</p>
-        ${e.state === 'hatched' && e.hatchedAt ? `<p class="sh-sub" style="color:var(--clay);font-weight:600">Nació el ${fmtLong.format(new Date(e.hatchedAt))} a las ${fmtTime.format(new Date(e.hatchedAt))}</p>` : ''}
+        <div class="egg-numtag">N.º ${e.n}</div>
+        <h2>${esc(eggName(e))}</h2>
+        <p class="sh-sub">${breedLabel(e)} · <span style="color:${EGG_STATES[st].color};font-weight:700">${e.discarded ? 'Descartado' : EGG_STATES[st].label}</span></p>
+        ${e.state === 'hatched' && e.hatchedAt && !e.discarded ? `<p class="sh-sub" style="color:var(--hatch);font-weight:600">Nació el ${fmtLong.format(new Date(e.hatchedAt))} a las ${fmtTime.format(new Date(e.hatchedAt))}</p>` : ''}
       </div>
     </div>
-    <label class="field"><span>Nombre</span><input class="input" id="egg-name" value="${esc(e.name)}" maxlength="24" autocomplete="off"></label>
-    <div class="field"><span>Raza</span><div class="chips" id="egg-breed">
-      <button class="chip ${e.breed === 'sedosa' ? 'on' : ''}" data-v="sedosa">Sedosa de Japón</button>
-      <button class="chip ${e.breed === 'ponedora' ? 'on' : ''}" data-v="ponedora">Ponedora</button>
-    </div></div>
+
+    ${e.discarded ? `<div class="discard-banner">
+        <div class="db-head">${icon('x')}<div><b>Descartado de la puesta</b><span>${reason.label} · ${cap(fmtLong.format(new Date(e.discarded.ts)))}${dayIndex(new Date(e.discarded.ts)) >= 0 ? ` (día ${dayIndex(new Date(e.discarded.ts))})` : ''}</span></div></div>
+        ${e.discarded.note ? `<p>${esc(e.discarded.note)}</p>` : ''}
+        <button class="btn soft" id="egg-restore">${icon('rotate')}Volver a la puesta</button>
+      </div>` : `
     <div class="field"><span>Estado</span><div class="chips" id="egg-state">
-      ${Object.entries(EGG_STATES).map(([k, v]) => `<button class="chip ${e.state === k ? 'on' : ''}" data-v="${k}" style="--c:${v.color}">${v.label}</button>`).join('')}
-    </div></div>
+      ${ACTIVE_STATES.map(k => `<button class="chip ${e.state === k ? 'on' : ''}" data-v="${k}" style="--c:${EGG_STATES[k].color}">${EGG_STATES[k].label}</button>`).join('')}
+    </div></div>`}
+
     <div class="field"><span>Ovoscopias</span><div class="card" style="padding:4px 14px">
       ${[7, 14, 18].map(cd => `<div class="cand-row"><b>Día ${cd}<br><span class="muted" style="font-weight:500;font-size:12px">${dm(dateOfDay(cd))}</span></b><div class="chips" data-cd="${cd}">
-        ${candOpts.map(([k, l]) => `<button class="chip ${e.candles[cd] === k ? 'on' : ''}" data-v="${k}" style="--c:${EGG_STATES[k].color}">${l}</button>`).join('')}
+        ${CANDLE_OPTS.map(o => `<button class="chip ${e.candles[cd] === o.v ? 'on' : ''}" data-v="${o.v}" style="--c:${o.color}">${o.label}</button>`).join('')}
       </div></div>`).join('')}
     </div></div>
-    <label class="field"><span>Notas</span><textarea class="input" id="egg-notes" placeholder="Peso, forma, lo que viste al trasluz…">${esc(e.notes)}</textarea></label>
-    <div style="margin-top:22px"><button class="btn danger" id="egg-del">Quitar este huevo de la lista</button></div>`;
+    ${suggest()}
+
+    <div class="field"><span>Seguimiento</span>
+      <div class="card log-add">
+        <div class="chips" id="log-type">
+          ${Object.entries(LOG_TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="chip ${ui.logType === k ? 'on' : ''}" data-v="${k}">${t.label}</button>`).join('')}
+        </div>
+        <textarea class="input" id="log-text" rows="2" placeholder="${ui.logType === 'weight' ? 'Ej.: 41 g' : 'Qué has visto: venas, movimiento, una grieta, olor…'}"></textarea>
+        <button class="btn" id="log-save">${icon('plus')}Añadir al seguimiento</button>
+      </div>
+      <div class="log-timeline">${log.length ? log.map(logItem).join('') : '<p class="small muted" style="padding:8px 2px">Aún no hay anotaciones. Lo que apuntes aquí, y los cambios de estado u ovoscopia, quedarán guardados con su fecha y día de incubación.</p>'}</div>
+    </div>
+
+    ${e.discarded ? '' : `<div class="field"><span>Descartar de la puesta</span>
+      ${ui.discardOpen ? `<div class="card discard-panel">
+        <p class="small muted" style="margin-bottom:10px">¿Por qué se retira el huevo ${e.n}?</p>
+        <div class="chips" id="discard-reason">
+          ${Object.entries(DISCARD_REASONS).map(([k, v]) => `<button class="chip ${ui.reason === k ? 'on' : ''}" data-v="${k}" style="--c:var(--rose)">${v.label}</button>`).join('')}
+        </div>
+        ${ui.reason && DISCARD_REASONS[ui.reason].hint ? `<p class="small" style="margin-top:10px;color:var(--ink-2)">${DISCARD_REASONS[ui.reason].hint}</p>` : ''}
+        <textarea class="input" id="discard-note" rows="2" style="margin-top:10px" placeholder="Detalles (opcional)"></textarea>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn soft" id="discard-cancel">Cancelar</button>
+          <button class="btn danger-solid" id="discard-ok" ${ui.reason ? '' : 'disabled'}>Descartar</button>
+        </div>
+      </div>` : `<button class="btn danger" id="discard-open">${icon('x')}Descartar el huevo ${e.n}</button>`}
+    </div>`}
+
+    <div class="field"><span>Datos del huevo</span>
+      <label class="field" style="margin-top:0"><input class="input" id="egg-name" value="${esc(e.name)}" placeholder="Nombre (opcional) · Huevo ${e.n}" maxlength="24" autocomplete="off"></label>
+      <div class="chips" id="egg-breed" style="margin-top:10px">
+        <button class="chip ${e.breed === 'sedosa' ? 'on' : ''}" data-v="sedosa">Sedosa de Japón</button>
+        <button class="chip ${e.breed === 'ponedora' ? 'on' : ''}" data-v="ponedora">Ponedora</button>
+      </div>
+      <textarea class="input" id="egg-notes" style="margin-top:10px" placeholder="Notas generales: peso inicial, forma, color de la cáscara…">${esc(e.notes)}</textarea>
+    </div>
+    <button class="link-btn danger-link" id="egg-del" style="margin-top:18px">Eliminar de la lista (solo si se añadió por error)</button>`;
+  };
 
   const bind = () => {
     const body = document.getElementById('sheet-body');
-    body.querySelector('#egg-name').addEventListener('input', ev => { e.name = ev.target.value || ('Huevo ' + e.n); body.querySelector('h2').textContent = e.name; save(); });
-    body.querySelector('#egg-notes').addEventListener('input', ev => { e.notes = ev.target.value; save(); });
+    const $ = q => body.querySelector(q);
+    $('#egg-name').addEventListener('input', ev => { e.name = ev.target.value.trim(); body.querySelector('h2').textContent = eggName(e); save(); });
+    $('#egg-notes').addEventListener('input', ev => { e.notes = ev.target.value; save(); });
     body.querySelectorAll('#egg-breed .chip').forEach(b => b.addEventListener('click', () => { e.breed = b.dataset.v; save(); redraw(); }));
     body.querySelectorAll('#egg-state .chip').forEach(b => b.addEventListener('click', () => setState(b.dataset.v)));
     body.querySelectorAll('[data-cd] .chip').forEach(b => b.addEventListener('click', () => {
       const cd = b.parentElement.dataset.cd;
-      if (e.candles[cd] === b.dataset.v) delete e.candles[cd]; else e.candles[cd] = b.dataset.v;
+      if (e.candles[cd] === b.dataset.v) delete e.candles[cd];
+      else {
+        e.candles[cd] = b.dataset.v;
+        addLog(e, 'candle', `Día ${cd}: ${CANDLE_OPTS.find(o => o.v === b.dataset.v).label.toLowerCase()}`);
+      }
       // El resultado de la ovoscopia más reciente marca el estado, salvo si ya picó o nació.
-      if (!['pipped', 'hatched'].includes(e.state)) {
+      if (!e.discarded && !['pipped', 'hatched'].includes(e.state)) {
         const lastCd = [18, 14, 7].find(x => e.candles[x]);
-        e.state = lastCd ? e.candles[lastCd] : 'unknown';
+        const v = lastCd && e.candles[lastCd];
+        e.state = v === 'alive' || v === 'doubtful' ? v : (v ? 'doubtful' : 'unknown');
       }
       save(); redraw();
     }));
-    body.querySelector('#egg-del').addEventListener('click', () => {
-      if (!confirm(`¿Quitar «${e.name}» de la lista?`)) return;
+    body.querySelectorAll('#log-type .chip').forEach(b => b.addEventListener('click', () => {
+      const txt = $('#log-text').value;
+      ui.logType = b.dataset.v; redraw();
+      document.querySelector('#sheet-body #log-text').value = txt;
+    }));
+    $('#log-save').addEventListener('click', () => {
+      const text = $('#log-text').value.trim();
+      if (!text && ui.logType === 'obs') { toast('Escribe qué has observado'); $('#log-text').focus(); return; }
+      addLog(e, ui.logType, text);
+      save(); redraw(); toast('Anotación guardada');
+      if (ui.logType === 'smell' || ui.logType === 'damage') setTimeout(() => toast('Si huele mal o rezuma, conviene retirarlo'), 2600);
+    });
+    body.querySelectorAll('.le-del').forEach(b => b.addEventListener('click', () => {
+      if (!confirm('¿Borrar esta anotación?')) return;
+      e.log = e.log.filter(l => l.ts !== +b.dataset.ts); save(); redraw();
+    }));
+    body.querySelector('[data-quick-discard]')?.addEventListener('click', ev => {
+      ui.discardOpen = true; ui.reason = ev.currentTarget.dataset.quickDiscard; redraw();
+      document.querySelector('#sheet-body .discard-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    $('#discard-open')?.addEventListener('click', () => { ui.discardOpen = true; redraw(); document.querySelector('#sheet-body .discard-panel').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    $('#discard-cancel')?.addEventListener('click', () => { ui.discardOpen = false; ui.reason = null; redraw(); });
+    body.querySelectorAll('#discard-reason .chip').forEach(b => b.addEventListener('click', () => {
+      const note = $('#discard-note').value;
+      ui.reason = b.dataset.v; redraw();
+      document.querySelector('#sheet-body #discard-note').value = note;
+    }));
+    $('#discard-ok')?.addEventListener('click', () => {
+      if (!ui.reason) return;
+      const note = $('#discard-note').value.trim();
+      e.discarded = { reason: ui.reason, ts: Date.now(), note };
+      addLog(e, 'discard', DISCARD_REASONS[ui.reason].label + (note ? ` · ${note}` : ''));
+      ui.discardOpen = false; ui.reason = null;
+      save(); redraw();
+      document.getElementById('sheet-body').scrollTop = 0;
+      toast(`Huevo ${e.n} descartado de la puesta`);
+    });
+    $('#egg-restore')?.addEventListener('click', () => {
+      e.discarded = null;
+      addLog(e, 'restore', '');
+      save(); redraw(); toast(`Huevo ${e.n} vuelve a la puesta`);
+    });
+    $('#egg-del').addEventListener('click', () => {
+      if (!confirm(`¿Eliminar el huevo ${e.n} de la lista? Se borrará también su seguimiento. Si solo quieres retirarlo de la puesta, usa «Descartar».`)) return;
       S.eggs = S.eggs.filter(x => x !== e); save(); closeSheet();
     });
   };
@@ -844,9 +1014,10 @@ function openEgg(id) {
   };
   const setState = v => {
     const was = e.state;
+    if (v === was) return;
     e.state = v;
-    if (v === 'hatched' && was !== 'hatched') { e.hatchedAt = Date.now(); feathers(90); toast(`¡Ha nacido ${e.name}!`); }
-    if (v !== 'hatched') delete e.hatchedAt;
+    if (v === 'hatched') { e.hatchedAt = Date.now(); addLog(e, 'hatch', ''); feathers(90); toast(`¡Ha nacido el huevo ${e.n}!`); }
+    else { delete e.hatchedAt; addLog(e, 'state', `${EGG_STATES[was].label} → ${EGG_STATES[v].label}`); }
     save(); redraw();
   };
   openSheet(draw(), () => { if (current === 'huevos') renderHuevos(); if (current === 'hoy') renderHoy(); });
@@ -949,7 +1120,7 @@ function importData(ev) {
     try {
       const s = JSON.parse(r.result);
       if (!s.eggs || !s.start) throw new Error('formato');
-      S = Object.assign(load(), s); save(); devDay = null; draft = null;
+      S = Object.assign(load(), s); migrateEggs(S); save(); devDay = null; draft = null;
       closeSheet(); toast('Datos importados');
     } catch (e) { toast('Ese archivo no es una copia válida'); }
   };

@@ -117,13 +117,53 @@ const AUTO_TIPS = {
 
 /* Estados posibles de cada huevo. */
 const EGG_STATES = {
-  unknown:  { label: 'Sin revisar',  short: 'En curso',   color: 'var(--ink-3)' },
-  alive:    { label: 'Se desarrolla', short: 'Vivo',      color: 'var(--sage)' },
-  doubtful: { label: 'Dudoso',        short: 'Dudoso',    color: 'var(--gold)' },
-  clear:    { label: 'Claro (sin fecundar)', short: 'Claro', color: 'var(--ink-4)' },
-  stopped:  { label: 'Detenido',      short: 'Detenido',  color: 'var(--rose)' },
-  pipped:   { label: 'Picado',        short: 'Picado',    color: 'var(--slate)' },
-  hatched:  { label: '¡Nacido!',      short: 'Nacido',    color: 'var(--hatch)' }
+  unknown:   { label: 'Sin revisar',   short: 'En curso',   color: 'var(--ink-3)' },
+  alive:     { label: 'Se desarrolla', short: 'Vivo',       color: 'var(--sage)' },
+  doubtful:  { label: 'Dudoso',        short: 'Dudoso',     color: 'var(--gold)' },
+  pipped:    { label: 'Picado',        short: 'Picado',     color: 'var(--slate)' },
+  hatched:   { label: '¡Nacido!',      short: 'Nacido',     color: 'var(--hatch)' },
+  discarded: { label: 'Descartado',    short: 'Descartado', color: 'var(--rose)' }
+};
+
+/* Estados que se pueden elegir mientras el huevo sigue en la puesta. */
+const ACTIVE_STATES = ['unknown', 'alive', 'doubtful', 'pipped', 'hatched'];
+
+/* Numeración real de la incubadora: 4, 5 y 6 son de ponedora; el resto, sedosas. */
+const LAYER_NUMBERS = [4, 5, 6];
+const breedOfNumber = n => LAYER_NUMBERS.includes(n) ? 'ponedora' : 'sedosa';
+
+/* Resultado de cada ovoscopia. */
+const CANDLE_OPTS = [
+  { v: 'alive',    label: 'Vivo',     color: 'var(--sage)' },
+  { v: 'doubtful', label: 'Dudoso',   color: 'var(--gold)' },
+  { v: 'clear',    label: 'Claro',    color: 'var(--ink-3)' },
+  { v: 'stopped',  label: 'Detenido', color: 'var(--rose)' }
+];
+
+/* Motivos para descartar un huevo de la puesta. */
+const DISCARD_REASONS = {
+  clear:    { label: 'No incubado (claro)', hint: 'Al trasluz no hay venas ni embrión: no estaba fecundado.' },
+  stopped:  { label: 'Embrión detenido',    hint: 'Anillo de sangre o dejó de crecer.' },
+  exploded: { label: 'Explotado',           hint: 'Ha reventado dentro de la incubadora. Limpia bien la zona.' },
+  cracked:  { label: 'Roto o agrietado',    hint: 'La cáscara se ha dañado y puede contaminarse.' },
+  smell:    { label: 'Mal olor o rezuma',   hint: 'Riesgo de que explote: mejor retirarlo cuanto antes.' },
+  nohatch:  { label: 'No eclosionó',        hint: 'Pasado el día 23 – 24 sin señales de vida.' },
+  other:    { label: 'Otro motivo',         hint: '' }
+};
+
+/* Tipos de anotación del seguimiento individual. */
+const LOG_TYPES = {
+  obs:     { label: 'Observación',  icon: 'eye' },
+  move:    { label: 'Se mueve',     icon: 'move' },
+  sound:   { label: 'Pía',          icon: 'sound' },
+  damage:  { label: 'Daño o grieta', icon: 'crack' },
+  smell:   { label: 'Olor',         icon: 'drop' },
+  weight:  { label: 'Peso',         icon: 'scale' },
+  candle:  { label: 'Ovoscopia',    icon: 'candle', auto: true },
+  state:   { label: 'Estado',       icon: 'egg', auto: true },
+  discard: { label: 'Descartado',   icon: 'x', auto: true },
+  restore: { label: 'Vuelve a la puesta', icon: 'rotate', auto: true },
+  hatch:   { label: '¡Nacido!',     icon: 'chick', auto: true }
 };
 
 /* Guía de consulta. */

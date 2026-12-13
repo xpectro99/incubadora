@@ -303,6 +303,9 @@ main { padding: 4px 16px calc(var(--safe-b) + 110px); }
 
 /* Mini huevos en Hoy */
 .egg-row { display: flex; justify-content: space-between; gap: 4px; }
+.egg-row .mini-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; transition: transform .25s var(--spring); }
+.egg-row .mini-wrap:active { transform: scale(.88); }
+.egg-row .mini-n { font-size: 11.5px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .egg-row .mini { width: 26px; height: 33px; animation: rise .6s var(--ease) both; animation-delay: calc(var(--i) * 50ms + 150ms); }
 .egg-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
 .egg-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -397,7 +400,43 @@ main { padding: 4px 16px calc(var(--safe-b) + 110px); }
 .egg-card .en { font-weight: 600; font-size: 14.5px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .egg-card .eb { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
 .egg-card .es { margin-top: 7px; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
-.egg-card.dim { opacity: .55; }
+.egg-card.dim { opacity: .72; }
+.egg-card.dim .en { color: var(--ink-2); }
+.egg-notes { position: absolute; top: 8px; right: 8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--clay); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.section-label { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rose); margin: 22px 4px 10px; }
+
+/* Ficha del huevo */
+.egg-numtag { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #fff; background: var(--clay); padding: 2px 9px; border-radius: 8px; margin-bottom: 4px; }
+.suggest { margin-top: 12px; padding: 14px; border-radius: 16px; background: var(--rose-soft); color: var(--ink); }
+.suggest p { font-size: 14.5px; margin-bottom: 10px; }
+.discard-banner { margin-top: 16px; padding: 14px; border-radius: 18px; background: var(--rose-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rose) 25%, transparent); }
+.discard-banner .db-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.discard-banner .db-head svg { width: 34px; height: 34px; padding: 7px; border-radius: 11px; background: var(--rose); stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; flex: none; }
+.discard-banner .db-head b { display: block; color: var(--rose); font-size: 15.5px; }
+.discard-banner .db-head span { font-size: 13.5px; color: var(--ink-2); }
+.discard-banner p { font-size: 14.5px; color: var(--ink); margin-bottom: 10px; }
+.discard-panel { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rose) 35%, transparent) !important; animation: rise .45s var(--ease); }
+.btn.danger-solid { background: var(--rose); color: #fff; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+.danger-link { color: var(--rose); font-size: 13.5px; }
+.log-add { padding: 12px !important; }
+.log-add .chips { gap: 6px; margin-bottom: 10px; }
+.log-add .chip { padding: 6px 11px; font-size: 13px; }
+.log-add .btn { margin-top: 10px; height: 44px; font-size: 15px; }
+.log-timeline { margin-top: 12px; position: relative; }
+.log-entry { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; position: relative; animation: rise .45s var(--ease) both; }
+.log-entry + .log-entry::before { content: ""; position: absolute; left: 15px; top: -10px; height: 20px; width: 2px; background: var(--line); }
+.le-dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--clay-soft); color: var(--clay); }
+.le-dot svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.log-entry.auto .le-dot { background: var(--bg-2); color: var(--ink-3); }
+.log-entry.t-discard .le-dot, .log-entry.t-damage .le-dot, .log-entry.t-smell .le-dot { background: var(--rose-soft); color: var(--rose); }
+.log-entry.t-hatch .le-dot { background: var(--gold-soft); color: var(--hatch); }
+.le-body { flex: 1; min-width: 0; }
+.le-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.le-head b { font-size: 14.5px; font-weight: 600; }
+.le-head span { font-size: 12.5px; color: var(--ink-3); }
+.le-body p { font-size: 14.5px; color: var(--ink-2); margin-top: 2px; white-space: pre-wrap; }
+.le-del { color: var(--ink-3); font-size: 20px; line-height: 1; padding: 4px 6px; }
 .egg-card.hide { display: none; }
 .egg-wobble { transform-origin: 50% 90%; animation: rock 5s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); }
 
