@@ -38,6 +38,25 @@ TRIGGER:PT9H
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:incubadora-2026-12-13-d10@incubadora
+DTSTAMP:20261213T000000Z
+DTSTART;VALUE=DATE:20261223
+DTEND;VALUE=DATE:20261224
+SUMMARY:🥚 Día 10 · Repaso de ovoscopia: dudosos y ponedoras
+DESCRIPTION:Repaso de los dudosos y de las ponedoras (4\, 5 y 6)\, que por la cáscara marrón se ven peor.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Mañana: Repaso de ovoscopia: dudosos y ponedoras
+TRIGGER:-PT4H
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Repaso de ovoscopia: dudosos y ponedoras
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:incubadora-2026-12-13-d14@incubadora
 DTSTAMP:20261213T000000Z
 DTSTART;VALUE=DATE:20261227
@@ -72,6 +91,25 @@ END:VALARM
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Bloqueo: dejar de girar y subir humedad
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:incubadora-2026-12-13-d19@incubadora
+DTSTAMP:20261213T000000Z
+DTSTART;VALUE=DATE:20270101
+DTEND;VALUE=DATE:20270102
+SUMMARY:🥚 Día 19 · Alguna sedosa puede empezar a picar
+DESCRIPTION:Alguna sedosa puede adelantarse. Criadora lista a 35 °C y tapa cerrada.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Mañana: Alguna sedosa puede empezar a picar
+TRIGGER:-PT4H
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Alguna sedosa puede empezar a picar
 TRIGGER:PT9H
 END:VALARM
 END:VEVENT

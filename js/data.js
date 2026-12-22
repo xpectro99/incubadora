@@ -46,8 +46,10 @@ const RANGES = {
 const MILESTONES = [
   { day: 0,  icon: 'egg',     title: 'Puesta en incubadora', short: 'Inicio' },
   { day: 7,  icon: 'candle',  title: 'Primera ovoscopia', short: 'Ovoscopia' },
+  { day: 10, icon: 'candle',  title: 'Repaso de ovoscopia: dudosos y ponedoras', short: 'Repaso' },
   { day: 14, icon: 'candle',  title: 'Segunda ovoscopia', short: 'Ovoscopia' },
   { day: 18, icon: 'lock',    title: 'Bloqueo: dejar de girar y subir humedad', short: 'Bloqueo' },
+  { day: 19, icon: 'pip',     title: 'Alguna sedosa puede empezar a picar', short: 'Sedosas' },
   { day: 20, icon: 'pip',     title: 'Picado: posibles primeros agujeros', short: 'Picado' },
   { day: 21, icon: 'chick',   title: 'Día previsto de eclosión', short: 'Eclosión' }
 ];
@@ -69,14 +71,15 @@ function tasksForDay(day, autoTurn) {
   t.push({ id: 'hum', label: 'Revisar la humedad', hint: day >= 18 ? 'Ideal 65 – 75 %' : 'Ideal 45 – 55 %' });
   t.push({ id: 'water', label: 'Rellenar el agua si hace falta', hint: day >= 18 ? 'Por los orificios, sin abrir la tapa' : 'Agua templada, nunca fría' });
   if (day === 7 || day === 14) t.push({ id: 'candle', label: 'Hacer la ovoscopia', hint: 'En una habitación a oscuras, rápido (menos de 10 min fuera)' });
+  if (day === 10) t.push({ id: 'recandle', label: 'Repasar los dudosos y las ponedoras al trasluz', hint: 'Huevos 4, 5 y 6 y los que quedaran con duda el día 7' });
   if (day === 17) t.push({ id: 'prep', label: 'Preparar el bloqueo de mañana', hint: autoTurn ? 'Agua extra y saber cómo apagar o retirar el volteo' : 'Agua extra, retirar volteador si lo hay' });
   if (day === 18) {
-    t.push({ id: 'candle', label: 'Última ovoscopia (opcional)', hint: 'Antes de cerrar' });
+    t.push({ id: 'candle', label: 'Última ovoscopia (opcional)', hint: 'A primera hora, antes de cerrar' });
     t.push({ id: 'stopTurn', label: autoTurn ? 'Apagar o retirar el volteo automático' : 'Dejar de girar los huevos', hint: 'Huevos tumbados, el extremo ancho algo más alto' });
     t.push({ id: 'humUp', label: 'Subir la humedad a 65 – 75 %', hint: 'Añadir agua o esponjas húmedas' });
   }
   if (day >= 19 && day <= 23) t.push({ id: 'noOpen', label: 'No abrir la incubadora', hint: 'Abrirla hace caer la humedad y pega la membrana' });
-  if (day >= 21) t.push({ id: 'brooder', label: 'Tener la criadora lista a 35 °C', hint: 'Pollitos secos: pasan tras 12 – 24 h' });
+  if (day >= 19) t.push({ id: 'brooder', label: 'Tener la criadora lista a 35 °C', hint: day < 21 ? 'Las sedosas pueden adelantarse' : 'Pollitos secos: pasan tras 12 – 24 h' });
   return t;
 }
 
@@ -88,15 +91,15 @@ const TIPS = [
   'Coloca la incubadora lejos de ventanas, radiadores y corrientes de aire. En diciembre, mejor en una habitación interior.',
   'Gira siempre un número impar de veces al día: así los huevos no pasan dos noches seguidas del mismo lado.',
   'Un termómetro de referencia aparte del de la incubadora te ahorrará disgustos: comprueba que coinciden.',
-  'Si un huevo huele mal o rezuma, retíralo enseguida: podría explotar y contaminar los demás.',
-  'Mañana es la primera ovoscopia. Busca una linterna potente y una habitación a oscuras.',
+  'Mañana es la primera ovoscopia: ten lista una linterna potente. Si un huevo huele mal o rezuma, retíralo ya.',
+  'Hoy toca la primera ovoscopia. Linterna potente, habitación a oscuras y menos de 10 minutos fuera.',
   'La cámara de aire debe crecer poco a poco. Si crece muy deprisa, sube un poco la humedad; si crece poco, bájala.',
   'Los huevos de cáscara marrón (las ponedoras) se ven peor al trasluz. Es normal no distinguir tanto.',
-  'Un apagón corto no es grave: los embriones aguantan bastante bien el frío unas horas. Tapa la incubadora con una manta.',
-  'Los huevos de sedosa son pequeños, de unos 35 a 45 g. Por eso a veces eclosionan medio día antes.',
+  'Hoy, repaso al trasluz de los dudosos y las ponedoras (4, 5 y 6): la cáscara marrón puede engañar el día 7.',
+  'Los huevos de sedosa son pequeños, de unos 36 a 40 g, y pueden eclosionar un día antes o incluso más.',
   'No hace falta enfriar ni rociar los huevos en una incubadora casera.',
-  'Las sedosas tienen la piel, la carne y los huesos de color oscuro. Es una de sus rarezas más curiosas.',
-  'Mañana toca la segunda ovoscopia: los huevos que sigan vivos se verán casi llenos y oscuros.',
+  'Mañana toca la segunda ovoscopia: carga la linterna y ten a mano la lista de dudosos.',
+  'Hoy toca la segunda ovoscopia: los huevos que sigan vivos se verán muy oscuros, con la cámara de aire marcada.',
   'Si los huevos se mueven ligeramente solos en la ovoscopia, ¡es el pollito!',
   'Ve preparando la criadora: caja grande, lámpara o placa de calor, viruta y bebedero poco profundo.',
   'Mañana es el bloqueo. Ten agua templada a mano para subir la humedad.',
@@ -211,6 +214,7 @@ const GUIDE = [
       <p>En una habitación a oscuras, apoya una linterna potente en el extremo ancho del huevo. Hazlo rápido: menos de 10 minutos fuera de la incubadora y con las manos limpias.</p>
       <div class="candles">
         <figure><div class="cegg c7"></div><figcaption><b>Día 7</b>Punto oscuro con venas: vivo</figcaption></figure>
+        <figure><div class="cegg c10"></div><figcaption><b>Día 10</b>Repaso: más grande y con más venas</figcaption></figure>
         <figure><div class="cegg c14"></div><figcaption><b>Día 14</b>Masa oscura y cámara de aire</figcaption></figure>
         <figure><div class="cegg c18"></div><figcaption><b>Día 18</b>Casi todo oscuro</figcaption></figure>
       </div>
@@ -220,7 +224,7 @@ const GUIDE = [
         <li><b>Anillo de sangre</b>: un círculo rojo sin venas. El embrión murió pronto: hay que retirarlo.</li>
         <li><b>Dudoso</b>: no lo tienes claro. Déjalo y vuelve a mirar en unos días.</li>
       </ul>
-      <p class="note">La cáscara de las sedosas es clara y se ve bien. La de las ponedoras suele ser marrón y cuesta más: no descartes ninguno con prisa.</p>`
+      <p class="note">La cáscara de las sedosas es clara y se ve bien. La de las ponedoras suele ser marrón: si el día 7 no ves nada, repite el <b>día 10</b> antes de descartar.</p>`
   },
   {
     id: 'lock', title: 'El bloqueo', sub: 'Día 18: se cierra la incubadora',
@@ -230,11 +234,11 @@ const GUIDE = [
         <li>Se deja de girar y se retira el volteador si lo hay.</li>
         <li>Se sube la humedad a <b>65 – 75 %</b>.</li>
         <li>Los huevos se dejan tumbados, con el extremo ancho ligeramente elevado.</li>
-        <li><b>No se abre la tapa</b> hasta que hayan nacido todos o hayan pasado 24 h del último.</li>
+        <li><b>No se abre la tapa</b> mientras haya algún huevo picado. Los ya nacidos pueden esperar dentro 24 – 48 h: aún se alimentan de la yema.</li>
       </ul>`
   },
   {
-    id: 'hatch', title: 'La eclosión', sub: 'Días 20 a 22',
+    id: 'hatch', title: 'La eclosión', sub: 'Días 19 a 23',
     html: `
       <ol class="steps">
         <li><b>Picado interno.</b> Rompe la membrana de la cámara de aire. A veces se oye piar.</li>
@@ -260,18 +264,6 @@ const GUIDE = [
       <p class="note">Si se amontonan bajo la lámpara, tienen frío. Si se alejan y jadean, tienen calor. Si están repartidos y tranquilos, perfecto.</p>`
   },
   {
-    id: 'silkie', title: 'Las sedosas de Japón', sub: 'Curiosidades de la raza',
-    html: `
-      <ul>
-        <li><b>Plumaje de seda:</b> sus plumas no tienen los ganchitos que las unen, por eso parecen pelo. No son impermeables: evita que se mojen.</li>
-        <li><b>Cinco dedos</b> en cada pata, en lugar de cuatro, y patas emplumadas.</li>
-        <li><b>Piel y huesos oscuros</b>, casi negros, por la fibromelanosis. Los pollitos pueden tener el pico y las patas azuladas.</li>
-        <li><b>Huevos pequeños</b> (35 – 45 g) de color crema. Pueden nacer unas horas antes que los de ponedora.</li>
-        <li>Son las gallinas más <b>cluecas</b>: les encanta empollar, incluso huevos de otras aves.</li>
-        <li>Los pollitos de sedosa son algo más delicados: vigila que no se enfríen y que el bebedero sea poco profundo.</li>
-      </ul>`
-  },
-  {
     id: 'trouble', title: 'Problemas frecuentes', sub: 'Qué hacer si…',
     html: `
       <dl class="faq">
@@ -295,6 +287,8 @@ function buildICS(startKey, withTurns) {
   const extra = {
     0: 'Huevos en la incubadora. 37,5 – 37,7 °C y 45 – 55 % de humedad.',
     7: 'Ovoscopia en una habitación a oscuras: busca la «araña» de venas y el ojo. Retira los claros y los anillos de sangre.',
+    10: 'Repaso de los dudosos y de las ponedoras (4, 5 y 6), que por la cáscara marrón se ven peor.',
+    19: 'Alguna sedosa puede adelantarse. Criadora lista a 35 °C y tapa cerrada.',
     14: 'Segunda ovoscopia: masa oscura y cámara de aire marcada.',
     18: 'Dejar de girar, retirar el volteador y subir la humedad a 65 – 75 %. Desde hoy no se abre la incubadora.',
     20: 'Pueden aparecer los primeros picados. No abrir la incubadora.',

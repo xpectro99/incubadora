@@ -60,15 +60,20 @@ const sortedEggs = () => S.eggs.slice().sort((a, b) => a.n - b.n);
 let S = load();
 localStorage.setItem(STORE, JSON.stringify(S));
 function load() {
+  const raw = localStorage.getItem(STORE);
+  // Copia intacta de lo que había antes de esta versión: solo se crea una vez y nunca se sobrescribe.
+  try { if (raw && !localStorage.getItem(STORE + '.copia-v6')) localStorage.setItem(STORE + '.copia-v6', raw); } catch (e) { /* sin espacio */ }
   try {
-    const s = JSON.parse(localStorage.getItem(STORE));
+    const s = JSON.parse(raw);
     if (s && s.eggs) {
       // La incubadora de Noelia gira sola los huevos: se activa una vez en los datos ya guardados.
       if (!s.autoTurnSet) { s.autoTurn = true; s.autoTurnSet = true; }
       migrateEggs(s);
       return Object.assign({ start: DEFAULT_START, name: 'Noelia', autoTurn: true, tasks: {}, logs: [], notes: {}, hideInstall: false }, s);
     }
-  } catch (e) { /* datos dañados: empezar de cero */ }
+  } catch (e) { /* ilegible */ }
+  // Si había datos que no se pueden leer, se apartan en lugar de perderse.
+  if (raw) { try { localStorage.setItem(STORE + '.ilegible-' + Date.now(), raw); } catch (e) { /* sin espacio */ } }
   return { start: DEFAULT_START, name: 'Noelia', autoTurn: true, autoTurnSet: true, eggsV2: true, eggs: defaultEggs(), tasks: {}, logs: [], notes: {}, hideInstall: false };
 }
 function save() { localStorage.setItem(STORE, JSON.stringify(S)); }
@@ -319,8 +324,9 @@ function renderHoy() {
   }
 
   const anyHatched = S.eggs.some(e => e.state === 'hatched');
-  const heroEgg = (d >= 21 && anyHatched) || (d > 21)
-    ? eggSVG({ kind: 'hero', breed: 'sedosa', state: 'hatched' })
+  const showChick = (d >= 21 && anyHatched) || d > 21;
+  const heroEgg = showChick
+    ? spinHTML((S.eggs.find(e => e.state === 'hatched') || { breed: 'sedosa' }).breed)
     : eggSVG({ kind: 'hero', day: Math.max(d, -1), breed: 'sedosa' });
 
   const bar = Array.from({ length: 22 }, (_, i) => {
@@ -366,6 +372,7 @@ function renderHoy() {
         </div>
         <div class="egg-stage" id="hero-egg"><div class="halo"></div><span class="knock-text">toc, toc…</span><div class="egg-rock">${heroEgg}</div></div>
       </div>
+      <button class="see3d" id="open-3d">${icon('eye')}<span>Verlo por dentro en 3D</span>${icon('right')}</button>
       <div class="daybar">${bar}</div>
       <div class="daybar-legend"><span>${dm(start())}</span><span>Bloqueo · ${dm(dateOfDay(18))}</span><span>Eclosión · ${dm(hatchDate)}</span></div>
     </div>
@@ -402,6 +409,9 @@ function renderHoy() {
   // Interacciones
   const stage = el.querySelector('#hero-egg');
   stage.addEventListener('click', () => { stage.classList.remove('knock'); void stage.offsetWidth; stage.classList.add('knock'); });
+  if (!showChick) mountEgg(stage.querySelector('.egg-rock'), { day: Math.max(d, 0), breed: 'sedosa', lamp: true });
+  bindSpins(el);
+  el.querySelector('#open-3d').addEventListener('click', () => open3D(clamp(d, 0, 21), 'sedosa'));
   el.querySelector('.next')?.addEventListener('click', e => openDay(keyOf(dateOfDay(+e.currentTarget.dataset.day))));
   el.querySelector('[data-go="huevos"]').addEventListener('click', () => go('huevos'));
   el.querySelectorAll('.mini-wrap').forEach(b => b.addEventListener('click', () => openEgg(b.dataset.id)));
@@ -432,7 +442,8 @@ function renderDev(dir) {
         <div class="dev-t">${e.t}</div>
         <p class="dev-d">${e.d}</p>
       </div>
-    </div>`;
+    </div>
+    <div class="watch2">${['sedosa', 'ponedora'].map(b => `<div class="w-${b}"><b>${b === 'sedosa' ? 'Sedosas' : 'Ponedoras'}</b><p>${breedWatch(b, devDay)}</p></div>`).join('')}</div>`;
   document.getElementById('dev-prev').disabled = devDay <= 0;
   document.getElementById('dev-next').disabled = devDay >= 21;
 }
@@ -791,6 +802,7 @@ function renderHuevos() {
       </div>
       <p class="small muted" style="margin-top:12px">Sedosas: n.º ${eggs.filter(e => e.breed === 'sedosa').map(e => e.n).join(', ')} · Ponedoras: n.º ${eggs.filter(e => e.breed === 'ponedora').map(e => e.n).join(', ')}</p>
     </div>
+    ${candleCard(active, d)}
     <div class="seg" style="--i:1" id="seg">
       <span class="seg-pill"></span>
       <button data-f="all">Todos</button><button data-f="sedosa">Sedosas</button><button data-f="ponedora">Ponedoras</button>
@@ -861,9 +873,12 @@ function openEgg(id) {
   };
 
   const suggest = () => {
-    const lastCd = [18, 14, 7].find(x => e.candles[x]);
+    const lastCd = lastCandle(e);
     const v = lastCd && e.candles[lastCd];
     if (e.discarded || !(v === 'clear' || v === 'stopped')) return '';
+    if (v === 'clear' && lastCd === 7 && e.breed === 'ponedora') return `<div class="suggest wait">
+      <p><b>No lo descartes todavía.</b> Con cáscara marrón es fácil no ver nada el día 7. Repítelo el día 10 (${dm(dateOfDay(10))}) y decide entonces.</p>
+    </div>`;
     return `<div class="suggest">
       <p>La ovoscopia del día ${lastCd} indica <b>${v === 'clear' ? 'que no está incubado' : 'que el embrión se ha detenido'}</b>. ¿Lo descartas de la puesta?</p>
       <button class="btn clay" data-quick-discard="${v}">${icon('x')}Descartar huevo ${e.n}</button>
@@ -894,9 +909,11 @@ function openEgg(id) {
       ${ACTIVE_STATES.map(k => `<button class="chip ${e.state === k ? 'on' : ''}" data-v="${k}" style="--c:${EGG_STATES[k].color}">${EGG_STATES[k].label}</button>`).join('')}
     </div></div>`}
 
+    ${!e.discarded && d >= 0 ? `<div class="watch-one w-${e.breed}"><b>Qué vigilar ahora</b><p>${breedWatch(e.breed, d)}</p></div>` : ''}
+
     <div class="field"><span>Ovoscopias</span><div class="card" style="padding:4px 14px">
-      ${[7, 14, 18].map(cd => `<div class="cand-row"><b>Día ${cd}<br><span class="muted" style="font-weight:500;font-size:12px">${dm(dateOfDay(cd))}</span></b><div class="chips" data-cd="${cd}">
-        ${CANDLE_OPTS.map(o => `<button class="chip ${e.candles[cd] === o.v ? 'on' : ''}" data-v="${o.v}" style="--c:${o.color}">${o.label}</button>`).join('')}
+      ${CANDLE_PLAN.map(({ day: cd, name }) => `<div class="cand-row ${cd - d > 1 && !e.candles[cd] ? 'soon' : ''}"><b>Día ${cd} · ${name}<br><span class="muted" style="font-weight:500;font-size:12px">${candleWhen(e, cd, d)}</span></b><div class="chips" data-cd="${cd}">
+        ${CANDLE_OPTS.map(o => `<button class="chip ${e.candles[cd] === o.v ? 'on' : ''}" data-v="${o.v}" style="--c:${o.color}" ${cd - d > 1 && !e.candles[cd] ? 'disabled' : ''}>${o.label}</button>`).join('')}
       </div></div>`).join('')}
     </div></div>
     ${suggest()}
@@ -954,7 +971,7 @@ function openEgg(id) {
       }
       // El resultado de la ovoscopia más reciente marca el estado, salvo si ya picó o nació.
       if (!e.discarded && !['pipped', 'hatched'].includes(e.state)) {
-        const lastCd = [18, 14, 7].find(x => e.candles[x]);
+        const lastCd = lastCandle(e);
         const v = lastCd && e.candles[lastCd];
         e.state = v === 'alive' || v === 'doubtful' ? v : (v ? 'doubtful' : 'unknown');
       }
@@ -1038,12 +1055,20 @@ function renderGuia() {
         <div class="tp">${icon('rotate')}<b>${S.autoTurn && d <= 17 ? 'Automático' : ph.turn.split(',')[0]}</b><span>Volteo</span></div>
       </div>
     </div>
+    ${breedBlock()}
+    <div class="section-label plain">Común a las dos razas</div>
     ${GUIDE.map((g, i) => `<div class="card acc" style="--i:${i + 1}" data-id="${g.id}">
       <button class="acc-head"><span class="acc-num">${i + 1}</span><span><span class="at">${g.title}</span><br><span class="as">${g.sub}</span></span>${icon('chev', 'chev')}</button>
       <div class="acc-body"><div class="acc-inner">${g.html}</div></div>
     </div>`).join('')}
     <p class="small muted" style="text-align:center;margin:18px 10px 0">Valores orientativos para incubadoras domésticas de aire forzado. Sigue también las indicaciones del fabricante de tu incubadora.</p>
+    <details class="sources"><summary>Fuentes consultadas</summary>${SOURCES.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}<p>No hay estudios que comparen a fondo la incubación de ambas razas: lo específico de la sedosa procede sobre todo de criadores.</p></details>
   </div>`;
+  bindBreeds(el);
+  bindAcc(el);
+}
+
+function bindAcc(el) {
   el.querySelectorAll('.acc').forEach(a => {
     const body = a.querySelector('.acc-body');
     a.querySelector('.acc-head').addEventListener('click', () => {
@@ -1158,7 +1183,7 @@ document.getElementById('sheet-close').addEventListener('click', closeSheet);
   sheet.addEventListener('touchstart', e => {
     const body = document.getElementById('sheet-body');
     fromTop = e.target.closest('.sheet-grip') || body.scrollTop <= 0;
-    if (e.target.closest('input, textarea, .chips, .switch')) fromTop = false;
+    if (e.target.closest('input, textarea, .chips, .switch, .stage3d, .spin')) fromTop = false;
     y0 = fromTop ? e.touches[0].clientY : null; dy = 0;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
@@ -1217,7 +1242,148 @@ function feathers(n) {
   requestAnimationFrame(frame);
 }
 
+/* ============ Ovoscopias: cuándo tocan y cuándo se hicieron ============ */
+function candleWhen(e, cd, d) {
+  const log = (e.log || []).filter(l => l.type === 'candle' && (l.text || '').startsWith(`Día ${cd}:`)).pop();
+  if (e.candles[cd]) {
+    if (!log) return `${dm(dateOfDay(cd))} · hecha`;
+    const real = dayIndex(new Date(log.ts));
+    return `Anotada el ${dm(new Date(log.ts))}${real !== cd ? ` (día ${real})` : ''}`;
+  }
+  const n = cd - d;
+  if (n === 0) return `Toca hoy · ${dm(dateOfDay(cd))}`;
+  if (n > 0) return `${dm(dateOfDay(cd))} · en ${n} ${n === 1 ? 'día' : 'días'}`;
+  return `${dm(dateOfDay(cd))} · sin anotar`;
+}
+
+function candleCard(eggs, d) {
+  const next = CANDLE_PLAN.find(c => c.day >= d);
+  return `<div class="card" style="--i:1">
+    <div class="card-head"><div><div class="card-kicker">Ovoscopias</div><div class="card-title" style="margin-top:2px">${next ? (next.day === d ? `Hoy toca: ${next.name.toLowerCase()}` : `Próxima: ${dm(dateOfDay(next.day))}`) : 'Terminadas'}</div></div></div>
+    <div class="cplan">${CANDLE_PLAN.map(c => {
+      // El repaso del día 10 solo incluye ponedoras y huevos que quedaron dudosos.
+      const due = c.day === 10 ? eggs.filter(e => e.candles[10] || e.breed === 'ponedora' || ['clear', 'doubtful'].includes(e.candles[7])) : eggs;
+      const n = due.filter(e => e.candles[c.day]).length;
+      return `<div class="cp ${c.day < d ? 'past' : ''} ${next === c ? 'now' : ''}"><b>${c.day}</b><span>${c.name}</span><i style="--p:${due.length ? n / due.length : 0}"></i><small>${n} de ${due.length}</small></div>`;
+    }).join('')}</div>
+    ${next ? `<p class="small muted" style="margin-top:12px">${next.look}</p>` : ''}
+  </div>`;
+}
+
+/* ============ Huevo 3D (si no se puede cargar, queda el dibujo) ============ */
+let egg3dP = null;
+const load3D = () => egg3dP || (egg3dP = import('./egg3d.js?v=6').catch(err => { egg3dP = null; throw err; }));
+function mountEgg(box, opts) {
+  return load3D().then(m => {
+    if (!box.isConnected) return null;
+    const egg = m.get('');
+    egg.set({ ...opts, now: true });
+    [...box.children].forEach(c => { c.style.display = 'none'; });
+    box.classList.add('is3d');
+    egg.mount(box);
+    return egg;
+  }).catch(() => null);
+}
+document.addEventListener('egg3d-lost', ev => {
+  const box = ev.target.parentElement; ev.target.remove();
+  if (box) { box.classList.remove('is3d'); [...box.children].forEach(c => { c.style.display = ''; }); }
+});
+
+function open3D(day, breed) {
+  const ui = { day, breed, lamp: true };
+  openSheet(`<h2>Dentro del huevo</h2>
+    <p class="sh-sub">Arrastra el huevo para girarlo</p>
+    <div class="stage3d" id="stage3d"><div class="fallback">${eggSVG({ kind: 'hero', day, breed })}</div></div>
+    <div class="day3d"><button id="d3-prev" aria-label="Día anterior">${icon('left')}</button><input type="range" min="0" max="21" step="1" value="${day}" id="d3" aria-label="Día de incubación"><button id="d3-next" aria-label="Día siguiente">${icon('right')}</button></div>
+    <div class="row3d">
+      <div class="chips" id="b3"><button class="chip" data-v="sedosa">Sedosa</button><button class="chip" data-v="ponedora">Ponedora</button></div>
+      <button class="chip" id="lamp3">${icon('bulb')}Linterna</button>
+    </div>
+    <div id="t3" aria-live="polite"></div>
+    <p class="small muted" style="margin-top:14px">Recreación orientativa: al trasluz real se ve con mucho menos detalle.</p>`,
+  () => { if (current === 'hoy') renderHoy(); });
+  const $ = q => document.querySelector('#sheet-body ' + q);
+  let egg = null;
+  const paint = () => {
+    const e = EMBRYO[ui.day];
+    $('#d3').value = ui.day; $('#d3').style.setProperty('--p', ui.day / 21 * 100 + '%');
+    $('#d3-prev').disabled = ui.day <= 0; $('#d3-next').disabled = ui.day >= 21;
+    document.querySelectorAll('#b3 .chip').forEach(b => { b.classList.toggle('on', b.dataset.v === ui.breed); b.setAttribute('aria-pressed', b.dataset.v === ui.breed); });
+    $('#lamp3').classList.toggle('on', ui.lamp); $('#lamp3').setAttribute('aria-pressed', ui.lamp);
+    $('#t3').innerHTML = `<div class="dev-day">Día ${ui.day} · ${cap(fmtShort.format(dateOfDay(ui.day)).replace(/\./g, ''))}</div><div class="dev-t">${e.t}</div><p class="dev-d">${e.d}</p>
+      <div class="watch-one w-${ui.breed}"><b>${ui.breed === 'sedosa' ? 'En las sedosas' : 'En las ponedoras'}</b><p>${breedWatch(ui.breed, ui.day)}</p></div>`;
+    if (egg) egg.set(ui); else if (!$('.is3d')) $('.fallback').innerHTML = eggSVG({ kind: 'hero', day: ui.day, breed: ui.breed });
+  };
+  $('#d3').addEventListener('input', ev => { ui.day = +ev.target.value; paint(); });
+  $('#d3-prev').addEventListener('click', () => { ui.day = clamp(ui.day - 1, 0, 21); paint(); });
+  $('#d3-next').addEventListener('click', () => { ui.day = clamp(ui.day + 1, 0, 21); paint(); });
+  document.querySelectorAll('#b3 .chip').forEach(b => b.addEventListener('click', () => { ui.breed = b.dataset.v; paint(); }));
+  $('#lamp3').addEventListener('click', () => { ui.lamp = !ui.lamp; paint(); });
+  paint();
+  mountEgg($('#stage3d'), ui).then(g => { egg = g; });
+}
+
+/* ============ Pollitos renderizados: se giran con el dedo ============ */
+const spinHTML = breed => `<div class="spin" data-breed="${breed}" role="img" aria-label="Pollito ${breed === 'sedosa' ? 'de sedosa' : 'de ponedora'}" style="background-image:url(img/pollito-${breed}.webp)"></div>`;
+function bindSpins(root) {
+  root.querySelectorAll('.spin').forEach(el => {
+    let f = 0, x = null;
+    const show = () => { const i = ((Math.round(f) % 24) + 24) % 24; el.style.backgroundPosition = `${(i % 6) * 20}% ${Math.floor(i / 6) / 3 * 100}%`; };
+    el.addEventListener('pointerdown', e => { x = e.clientX; try { el.setPointerCapture(e.pointerId); } catch (_) { /* nada */ } });
+    el.addEventListener('pointermove', e => { if (x === null) return; f += (e.clientX - x) / 11; x = e.clientX; show(); });
+    ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { x = null; }));
+    show();
+    // Vuelta de presentación
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const t0 = performance.now();
+      const turn = t => { if (!el.isConnected || x !== null) return; const p = clamp((t - t0 - 350) / 1500, 0, 1); f = 24 * (1 - Math.pow(1 - p, 3)); show(); if (p < 1) requestAnimationFrame(turn); };
+      requestAnimationFrame(turn);
+    }
+  });
+}
+
+/* ============ Guía por raza ============ */
+let guideBreed = 'sedosa';
+function breedPanel(k) {
+  const b = BREEDS[k];
+  return `<div class="bp-top"><div class="bp-text"><div class="card-title">${b.name}</div><p class="bp-nums">Huevos ${b.nums}</p><p class="bp-lead">${b.lead}</p></div>${spinHTML(k)}</div>
+    <div class="bfacts">${b.facts.map(([t, v, s]) => `<div><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join('')}</div>
+    <div class="bparts">${b.parts.map(p => `<div class="acc sub"><button class="acc-head"><span class="at">${p.t}</span>${icon('chev', 'chev')}</button><div class="acc-body"><div class="acc-inner">${p.h}</div></div></div>`).join('')}</div>`;
+}
+function breedBlock() {
+  return `<div class="card breed-card" style="--i:1">
+      <div class="seg" id="bseg"><span class="seg-pill"></span><button data-b="sedosa">Sedosa de Japón</button><button data-b="ponedora">Ponedora común</button></div>
+      <div id="bpanel"></div>
+    </div>
+    <div class="card" style="--i:2">
+      <div class="card-title">Qué cambia y qué no</div>
+      <p class="small muted" style="margin:4px 0 10px">Los ajustes de la incubadora son los mismos, así que pueden ir juntas.</p>
+      <table class="gtable cmp"><thead><tr><th></th><th>Sedosa</th><th>Ponedora</th></tr></thead>
+      <tbody>${BREED_TABLE.map(([t, a, b]) => b === '=' ? `<tr class="same"><th>${t}</th><td colspan="2">${a}</td></tr>` : `<tr><th>${t}</th><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>
+      <button class="see3d" id="guide-3d">${icon('eye')}<span>Ver los dos huevos en 3D</span>${icon('right')}</button>
+    </div>`;
+}
+function bindBreeds(el) {
+  const seg = el.querySelector('#bseg'), panel = el.querySelector('#bpanel'), pill = seg.querySelector('.seg-pill');
+  const pick = (k, anim) => {
+    guideBreed = k;
+    const btn = seg.querySelector(`[data-b="${k}"]`);
+    pill.style.left = btn.offsetLeft + 'px'; pill.style.width = btn.offsetWidth + 'px';
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    panel.innerHTML = `<div class="${anim ? 'dev-swap' : ''}" style="--dx:${k === 'sedosa' ? -18 : 18}px">${breedPanel(k)}</div>`;
+    bindSpins(panel); bindAcc(panel);
+  };
+  seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.dataset.b !== guideBreed) pick(b.dataset.b, true); }));
+  // Primero el contenido (para que bindAcc general no lo enlace dos veces se rellena después)
+  requestAnimationFrame(() => pick(guideBreed, false));
+  el.querySelector('#guide-3d').addEventListener('click', () => open3D(clamp(todayIdx(), 0, 21), guideBreed));
+}
+
 /* ============ Arranque ============ */
+// Versión de prueba en el ordenador: se avisa para no confundirla con la publicada.
+if (['localhost', '127.0.0.1'].includes(location.hostname)) document.body.classList.add('pre');
+// Pide al navegador que no borre los datos por falta de espacio o de uso.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 applyTheme();
 headerLabel();
 go('hoy');
